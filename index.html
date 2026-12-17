@@ -146,6 +146,9 @@ canvas#cv{width:100%;height:auto;margin-top:10px;border:1px solid var(--line);bo
 .drillbox{border:1px dashed var(--acc);border-radius:10px;padding:8px;margin-top:6px}
 .dgood{color:var(--ok)}.dbad{color:var(--miss)}
 .cstab td,.cstab th{white-space:nowrap}
+canvas#cv{height:auto;background:var(--card);touch-action:pan-y}
+#vr{position:relative}
+.cvtip{position:absolute;z-index:5;pointer-events:none;font:12px -apple-system,Segoe UI,Roboto,sans-serif;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:5px 8px;box-shadow:0 2px 8px rgba(0,0,0,.15);white-space:nowrap}
 .tonic{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px;font-weight:700}
 .urow{display:flex;gap:10px;align-items:baseline;padding:3px 0;border-bottom:1px dashed var(--line)}
 .ulab{flex:0 0 112px;font:600 .75rem -apple-system,"Segoe UI",Roboto,sans-serif;color:var(--mute)}
@@ -2286,7 +2289,7 @@ function analyseVoice(x,sr,ex){
   return {ok:true,score:score,range:range,R:R,cal:!!cal,rangeScore:Math.round(rangeScore),toneScore:toneScore,stressScore:Math.round(stressScore),tonicScore:tonicScore,paceScore:paceScore,pauseScore:pauseScore,volScore:volScore,
     events:events,wpm:Math.round(wpm),peaks:pk.length,checks:checks,mapMode:mapMode,nUnits:units.length,nGroups:groups.length,rises:rises,resets:resets,startKey:startKey,pauses:pauses,hes:hes,fades:fades.length,tips:tips,
     stressRows:stressRows,tonicRows:tonicRows,words:wf.map(function(o){return {w:o.w.core,t0:o.t0,t1:o.t1,strong:o.w.strong,tonic:o.w.tonic,prom:+o.prom.toFixed(2),mov:+o.mov.toFixed(2),ui:o.w.ui,end:o.w.end}}),
-    draw:{events:events,nF:nF,hop:hop,sr:sr,sm:sm,groups:groups,first:first,last:last,es:es,peaks:pk,tones:tones,words:wf.map(function(o){return {w:o.w.core,t0:o.t0,t1:o.t1,strong:o.w.strong}})}};
+    draw:{ref:ref,cal:!!cal,lo:cal?cal.lo:null,hi:cal?cal.hi:null,checks:checks.map(function(c){return {b:c.b,act:c.act,exp:c.exp,ok:c.ok,close:c.close}}),events:events,nF:nF,hop:hop,sr:sr,sm:sm,groups:groups,first:first,last:last,es:es,peaks:pk,tones:tones,words:wf.map(function(o){return {w:o.w.core,t0:o.t0,t1:o.t1,strong:o.w.strong}})}};
 }
 /*VR-END*/
 
@@ -2466,46 +2469,6 @@ function WaveView(box,y,d,au){
   draw();
 }
 /*WV-END*/
-function drawCurve(d){
-  var cv=$("cv"),g=cv.getContext("2d"),W=cv.width,H=cv.height,cs=getComputedStyle(document.documentElement);
-  var acc=cssCol("--acc","#0f6b66"),mute=cssCol("--mute","#777"),line=cssCol("--line","#ccc"),miss=cssCol("--miss","#b3261e");
-  g.clearRect(0,0,W,H);
-  var a=d.first,b=d.last,n=b-a,pad=26,top=26,bot=H-50,i;
-  var lo=-8,hi=8;
-  for(i=a;i<b;i++){var v=d.sm[i];if(!isNaN(v)){if(v<lo)lo=v;if(v>hi)hi=v}}
-  lo=Math.floor(lo)-1;hi=Math.ceil(hi)+1;
-  function X(k){return pad+(k-a)/n*(W-2*pad)}
-  function Y(v){return bot-(v-lo)/(hi-lo)*(bot-top)}
-  g.fillStyle=line;g.globalAlpha=0.35;
-  for(i=1;i<d.groups.length;i++){g.fillRect(X(d.groups[i-1][1]),top,X(d.groups[i][0])-X(d.groups[i-1][1]),bot-top)}
-  g.globalAlpha=1;
-  g.strokeStyle=line;g.setLineDash([4,4]);g.beginPath();g.moveTo(pad,Y(0));g.lineTo(W-pad,Y(0));g.stroke();g.setLineDash([]);
-  g.strokeStyle=acc;g.lineWidth=2.5;g.lineJoin="round";
-  var pen=false,lastk=-99;
-  g.beginPath();
-  for(i=a;i<b;i++){
-    var v2=d.sm[i];
-    if(isNaN(v2)){continue}
-    if(i-lastk>4)g.moveTo(X(i),Y(v2));else g.lineTo(X(i),Y(v2));
-    lastk=i;
-  }
-  g.stroke();
-  d.peaks.forEach(function(p){g.fillStyle=miss;g.beginPath();g.arc(X(p.i),bot+10,4,0,6.3);g.fill()});
-  g.fillStyle=mute;g.font="11px sans-serif";g.textAlign="center";
-  var t0=a*d.hop/d.sr,tN=b*d.hop/d.sr;
-  for(var tt=Math.ceil(t0);tt<=tN;tt++){var fk=tt*d.sr/d.hop;g.fillText(tt+" s",X(fk),bot+30)}
-  g.textAlign="left";
-  (d.events||[]).forEach(function(e,ei){
-    var x=X(e.f);
-    g.strokeStyle=miss;g.lineWidth=1.5;g.setLineDash([3,3]);g.beginPath();g.moveTo(x,top);g.lineTo(x,bot);g.stroke();g.setLineDash([]);
-    g.fillStyle=miss;g.beginPath();g.arc(x,top-6,9,0,6.3);g.fill();
-    g.fillStyle="#fff";g.font="bold 11px sans-serif";g.textAlign="center";g.fillText(String(ei+1),x,top-2);g.textAlign="left";
-  });
-  g.fillStyle=mute;g.font="12px sans-serif";
-  g.fillText("higher voice",pad,bot-4);g.fillText("lower voice",pad,bot+14);
-  g.fillText("red dots: loudness peaks (stress)",W-pad-190,H-2);g.fillText("numbered circles: moments to practise",pad,H-2);
-}
-
 /* PS-UI: report of one take */
 function adviceFor(mod,pron){
   var out=[];
@@ -2779,6 +2742,141 @@ $("shadowbtn").onclick=function(){
     box.appendChild(el("p","small",(window.claude&&window.claude.use)?"Recording does not work inside this preview window. Open the studio in Google Chrome to shadow with the model.":"The microphone could not start ("+(err&&err.name?err.name:"unknown")+"). Allow microphone access for this page and try again."));
   });
 };
+/* the pitch chart: a proper line chart with labelled axes, gridlines, legend, pauses, tone labels and moments */
+function chartColors(){
+  var bg=cssCol("--card","#fffdf8"),m=bg.match(/\d+/g)||[255,255,255],dark=(0.299*m[0]+0.587*m[1]+0.114*m[2])<128;
+  return {dark:dark,surface:bg,ink:cssCol("--ink","#222"),mute:cssCol("--mute","#666"),
+    grid:dark?"#303030":"#e7e7e7",axis:dark?"#474747":"#c2c2c2",pause:dark?"rgba(255,255,255,0.06)":"rgba(0,0,0,0.05)",
+    line:dark?"#338ced":"#257de0",band:dark?"rgba(51,140,237,0.14)":"rgba(37,125,224,0.09)",peak:dark?"#e76624":"#f47230",crit:"#dc3c3d"};
+}
+function niceStep(span,target){var raw=span/Math.max(1,target),p=Math.pow(10,Math.floor(Math.log(raw)/Math.LN10)),n=raw/p;return (n<1.5?1:n<3?2:n<7?5:10)*p}
+function drawCurve(d){
+  var cv=$("cv");if(!cv||!d)return;
+  var C=chartColors(),dpr=window.devicePixelRatio||1,box=cv.parentNode,wrap=document.querySelector(".wrap"),W=Math.max(300,Math.round((box&&box.clientWidth)||(wrap?wrap.clientWidth-34:640))),H=W<520?400:380;
+  cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);cv.style.width=W+"px";cv.style.height=H+"px";
+  var g=cv.getContext("2d");g.setTransform(dpr,0,0,dpr,0,0);
+  g.fillStyle=C.surface;g.fillRect(0,0,W,H);
+  var F="-apple-system,Segoe UI,Roboto,sans-serif",fpt=d.hop/d.sr,a=d.first,b=d.last,i;
+  /* clean the pitch track: drop very short fragments, which are usually measuring errors */
+  var sm=Array.prototype.slice.call(d.sm),seg=[],s0=-1,lastOk=-99;
+  for(i=a;i<=b;i++){var ok=i<b&&!isNaN(sm[i]);if(ok){if(s0<0)s0=i;lastOk=i}else if(s0>=0&&i-lastOk>4){seg.push([s0,lastOk]);s0=-1}}
+  if(s0>=0)seg.push([s0,lastOk]);
+  seg.forEach(function(sg){if(sg[1]-sg[0]<6)for(var q=sg[0];q<=sg[1];q++)sm[q]=NaN});
+  seg=seg.filter(function(sg){return sg[1]-sg[0]>=6});
+  /* title and legend */
+  g.textBaseline="alphabetic";g.fillStyle=C.ink;g.font="600 14px "+F;g.textAlign="left";
+  g.fillText("Your pitch over time",12,20);
+  var items=[["line","Your pitch"],["dot","Stress peak (loudness)"],["moment","Moment to practise"],["pause","Pause"]];
+  if(d.cal)items.push(["band","Your comfortable range"]);
+  items.push(["ref",d.cal?"Your usual pitch":"Your average pitch"]);
+  g.font="12px "+F;var lx=12,ly=40;
+  items.forEach(function(it){
+    var w=22+g.measureText(it[1]).width+16;if(lx+w>W-8){lx=12;ly+=18}
+    var cy=ly-4;
+    if(it[0]==="line"){g.strokeStyle=C.line;g.lineWidth=2;g.lineCap="round";g.beginPath();g.moveTo(lx,cy);g.lineTo(lx+16,cy);g.stroke()}
+    else if(it[0]==="dot"){g.fillStyle=C.peak;g.beginPath();g.arc(lx+8,cy,4.5,0,6.3);g.fill()}
+    else if(it[0]==="moment"){g.fillStyle=C.crit;g.beginPath();g.arc(lx+8,cy,7,0,6.3);g.fill();g.fillStyle="#fff";g.font="bold 9px "+F;g.textAlign="center";g.fillText("1",lx+8,cy+3);g.font="12px "+F;g.textAlign="left"}
+    else if(it[0]==="pause"){g.fillStyle=C.pause;g.fillRect(lx,cy-7,16,14);g.strokeStyle=C.axis;g.lineWidth=1;g.strokeRect(lx+0.5,cy-6.5,15,13)}
+    else if(it[0]==="band"){g.fillStyle=C.band;g.fillRect(lx,cy-7,16,14)}
+    else{g.strokeStyle=C.mute;g.lineWidth=1.5;g.setLineDash([6,4]);g.beginPath();g.moveTo(lx,cy);g.lineTo(lx+16,cy);g.stroke();g.setLineDash([])}
+    g.fillStyle=C.mute;g.fillText(it[1],lx+22,ly);lx+=w;
+  });
+  /* plot area */
+  var L=58,R=14,T=ly+30,B=H-58;
+  var vals=[];for(i=a;i<b;i++)if(!isNaN(sm[i]))vals.push(sm[i]);
+  var lo=vals.length?Math.min.apply(null,vals):-4,hi=vals.length?Math.max.apply(null,vals):4;
+  if(d.cal&&d.lo!=null){lo=Math.min(lo,d.lo);hi=Math.max(hi,d.hi)}
+  lo=Math.min(lo,-2);hi=Math.max(hi,2);
+  var ys=niceStep(hi-lo,6);lo=Math.floor(lo/ys)*ys;hi=Math.ceil(hi/ys)*ys;
+  var t0=Math.max(0,a*fpt-0.15),t1=b*fpt+0.15;
+  function X(t){return L+(t-t0)/(t1-t0)*(W-L-R)}
+  function Y(v){return B-(v-lo)/(hi-lo)*(B-T)}
+  /* gridlines and y axis */
+  g.font="11px "+F;g.lineWidth=1;
+  for(var v=lo;v<=hi+1e-9;v+=ys){
+    var y=Math.round(Y(v))+0.5;g.strokeStyle=C.grid;g.beginPath();g.moveTo(L,y);g.lineTo(W-R,y);g.stroke();
+    g.fillStyle=C.mute;g.textAlign="right";g.fillText((v>0?"+":v<0?"\u2212":"")+Math.abs(Math.round(v*10)/10),L-8,y+4);
+  }
+  var xs=niceStep(t1-t0,W<520?5:9);
+  for(var t=Math.ceil(t0/xs)*xs;t<=t1+1e-9;t+=xs){
+    var x=Math.round(X(t))+0.5;g.strokeStyle=C.grid;g.beginPath();g.moveTo(x,T);g.lineTo(x,B);g.stroke();
+    g.fillStyle=C.mute;g.textAlign="center";g.fillText((xs<1?t.toFixed(1):t.toFixed(0))+" s",x,B+16);
+  }
+  /* own range band */
+  if(d.cal&&d.lo!=null){g.fillStyle=C.band;g.fillRect(L,Y(d.hi),W-L-R,Y(d.lo)-Y(d.hi))}
+  /* pauses */
+  g.font="10px "+F;
+  for(i=1;i<d.groups.length;i++){
+    var pa=d.groups[i-1][1]*fpt,pb=d.groups[i][0]*fpt,xa=X(pa),xb=X(pb);
+    g.fillStyle=C.pause;g.fillRect(xa,T,xb-xa,B-T);
+    if(xb-xa>30){g.fillStyle=C.mute;g.textAlign="center";g.fillText((pb-pa).toFixed(1)+" s",(xa+xb)/2,T+12)}
+  }
+  /* axes */
+  g.strokeStyle=C.axis;g.lineWidth=1;g.beginPath();g.moveTo(L+0.5,T);g.lineTo(L+0.5,B+0.5);g.lineTo(W-R,B+0.5);g.stroke();
+  /* reference: usual pitch */
+  g.strokeStyle=C.mute;g.lineWidth=1.5;g.setLineDash([6,4]);g.beginPath();g.moveTo(L,Y(0));g.lineTo(W-R,Y(0));g.stroke();g.setLineDash([]);
+  /* axis titles */
+  g.fillStyle=C.mute;g.font="12px "+F;g.textAlign="center";g.fillText("Time (seconds)",L+(W-L-R)/2,H-10);
+  g.save();g.translate(14,T+(B-T)/2);g.rotate(-Math.PI/2);g.fillText("Semitones from your "+(d.cal?"usual":"average")+" pitch",0,0);g.restore();
+  /* words along the bottom of the plot */
+  if(d.words&&d.words.length){
+    g.font="10px "+F;var lastEnd=-1;
+    d.words.forEach(function(w){var xa=X(w.t0),xb=X(w.t1),lab=w.strong?w.w.toUpperCase():w.w,tw=g.measureText(lab).width,cx=(xa+xb)/2;
+      if(cx-tw/2>lastEnd+4){g.fillStyle=w.strong?C.ink:C.mute;g.textAlign="center";g.fillText(lab,cx,B+32);lastEnd=cx+tw/2}});
+  }
+  /* pitch line */
+  g.save();g.beginPath();g.rect(L,T-2,W-L-R,B-T+4);g.clip();
+  g.strokeStyle=C.line;g.lineWidth=2;g.lineJoin="round";g.lineCap="round";
+  seg.forEach(function(sg){g.beginPath();var st0=true;for(var q=sg[0];q<=sg[1];q++){if(isNaN(sm[q]))continue;var x=X(q*fpt),y=Y(sm[q]);if(st0){g.moveTo(x,y);st0=false}else g.lineTo(x,y)}g.stroke()});
+  g.restore();
+  /* stress peaks on the line */
+  function valAt(f){for(var k=0;k<8;k++){if(!isNaN(sm[f+k]))return sm[f+k];if(!isNaN(sm[f-k]))return sm[f-k]}return NaN}
+  (d.peaks||[]).forEach(function(p){var v2=valAt(p.i),x=X(p.i*fpt),y=isNaN(v2)?B-8:Y(v2);g.fillStyle=C.surface;g.beginPath();g.arc(x,y,6.5,0,6.3);g.fill();g.fillStyle=C.peak;g.beginPath();g.arc(x,y,4.5,0,6.3);g.fill()});
+  /* tone heard at the end of each tone group */
+  g.font="600 11px "+F;
+  (d.checks||[]).forEach(function(c){
+    if(c.b==null||c.act==="unknown")return;
+    var f=c.b,v3=NaN;for(var k=0;k<40&&isNaN(v3);k++)v3=sm[f-k];
+    var x=Math.min(X(f*fpt),W-R-4),y=isNaN(v3)?T+28:Math.max(T+24,Y(v3)-12);
+    var lab=(TONEA[c.act]||"")+" "+c.act+(c.ok?" \u2713":c.close?" ~":" \u2717");
+    g.textAlign="right";g.fillStyle=C.surface;var tw=g.measureText(lab).width;g.fillRect(x-tw-3,y-11,tw+6,15);
+    g.fillStyle=c.ok?C.ink:C.crit;g.fillText(lab,x,y);
+  });
+  /* moments to practise */
+  (d.events||[]).forEach(function(e,ei){
+    var x=X(e.f*fpt);
+    g.strokeStyle=C.crit;g.lineWidth=1.5;g.setLineDash([6,4]);g.beginPath();g.moveTo(x,T-4);g.lineTo(x,B);g.stroke();g.setLineDash([]);
+    g.fillStyle=C.surface;g.beginPath();g.arc(x,T-12,11,0,6.3);g.fill();
+    g.fillStyle=C.crit;g.beginPath();g.arc(x,T-12,9,0,6.3);g.fill();
+    g.fillStyle="#fff";g.font="bold 11px "+F;g.textAlign="center";g.fillText(String(ei+1),x,T-8);
+  });
+  cv._last=d;cv._chart={X:X,Y:Y,t0:t0,t1:t1,L:L,R:R,T:T,B:B,W:W,sm:sm,fpt:fpt,ref:d.ref,words:d.words||[]};
+}
+/* hover: crosshair and tooltip on the pitch chart */
+(function(){
+  var cv=$("cv");if(!cv)return;
+  var tip=document.createElement("div");tip.className="cvtip hidden";cv.parentNode.insertBefore(tip,cv.nextSibling);
+  function hide(){tip.classList.add("hidden");if(cv._img){var g=cv.getContext("2d");g.setTransform(1,0,0,1,0,0);g.putImageData(cv._img,0,0);cv._img=null}}
+  cv.addEventListener("pointermove",function(e){
+    var c=cv._chart;if(!c)return;
+    var r=cv.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top;
+    if(px<c.L||px>c.W-c.R||py<c.T-20||py>c.B+40){hide();return}
+    var t=c.t0+(px-c.L)/(c.W-c.L-c.R)*(c.t1-c.t0),f=Math.round(t/c.fpt),v=NaN;
+    for(var k=0;k<6&&isNaN(v);k++){v=c.sm[f+k];if(isNaN(v))v=c.sm[f-k]}
+    var w=null;c.words.forEach(function(o){if(t>=o.t0&&t<o.t1)w=o});
+    var g=cv.getContext("2d"),dpr=window.devicePixelRatio||1;
+    if(cv._img){g.setTransform(1,0,0,1,0,0);g.putImageData(cv._img,0,0)}
+    g.setTransform(1,0,0,1,0,0);cv._img=g.getImageData(0,0,cv.width,cv.height);g.setTransform(dpr,0,0,dpr,0,0);
+    var C=chartColors();g.strokeStyle=C.mute;g.lineWidth=1;g.beginPath();g.moveTo(px,c.T);g.lineTo(px,c.B);g.stroke();
+    if(!isNaN(v)){g.fillStyle=C.surface;g.beginPath();g.arc(px,c.Y(v),6.5,0,6.3);g.fill();g.fillStyle=C.line;g.beginPath();g.arc(px,c.Y(v),4.5,0,6.3);g.fill()}
+    tip.textContent=t.toFixed(2)+" s"+(w?" \u00B7 "+(w.strong?w.w.toUpperCase():w.w):"")+(isNaN(v)?" \u00B7 no voice":" \u00B7 "+(v>=0?"+":"\u2212")+Math.abs(v).toFixed(1)+" semitones (about "+Math.round(c.ref*Math.pow(2,v/12))+" Hz)");
+    tip.classList.remove("hidden");
+    var bx=cv.offsetLeft+px+12,by=cv.offsetTop+py-34;tip.style.left=Math.min(bx,cv.offsetLeft+cv.clientWidth-tip.offsetWidth-4)+"px";tip.style.top=Math.max(cv.offsetTop,by)+"px";
+  });
+  cv.addEventListener("pointerleave",hide);
+})();
+
+window.addEventListener("resize",function(){var cv=$("cv");if(cv&&cv._last&&cv.offsetParent){clearTimeout(cv._rt);cv._rt=setTimeout(function(){drawCurve(cv._last)},150)}});
 function srCoverage(){
   var a=words(unitText()),b=words((st.heardFinal+" "+st.heardPart).trim());
   try{return a.length?alignW(a,b).hits/a.length:0}catch(x){return 0}
